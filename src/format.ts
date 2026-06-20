@@ -1,4 +1,5 @@
 import type { Artifact, ArtifactSection, ParsedArtifact } from './types';
+import { artifactMarkdownLabels } from './i18n';
 
 function bodyToMarkdown(body: string | string[]) {
   if (Array.isArray(body)) {
@@ -12,10 +13,10 @@ export function artifactToMarkdown(artifact: ParsedArtifact) {
     .map((section) => `## ${section.heading}\n${bodyToMarkdown(section.body)}`)
     .join('\n\n');
 
-  const risks = artifact.risks.length ? artifact.risks.map((risk) => `- ${risk}`).join('\n') : '- None captured';
+  const risks = artifact.risks.length ? artifact.risks.map((risk) => `- ${risk}`).join('\n') : `- ${artifactMarkdownLabels.noneCaptured}`;
   const questions = artifact.openQuestions.length
     ? artifact.openQuestions.map((question) => `- ${question}`).join('\n')
-    : '- None captured';
+    : `- ${artifactMarkdownLabels.noneCaptured}`;
 
   return `# ${artifact.artifactTitle}
 
@@ -23,13 +24,13 @@ ${artifact.summary}
 
 ${sections}
 
-## Risks
+## ${artifactMarkdownLabels.risks}
 ${risks}
 
-## Open Questions
+## ${artifactMarkdownLabels.openQuestions}
 ${questions}
 
-## Recommended Next Action
+## ${artifactMarkdownLabels.recommendedNextAction}
 ${artifact.recommendedNextAction}
 `;
 }
@@ -38,10 +39,10 @@ export function normalizeSections(value: unknown): ArtifactSection[] {
   if (!Array.isArray(value)) return [];
   return value.map((section, index) => {
     if (typeof section === 'string') {
-      return { heading: `Section ${index + 1}`, body: section };
+      return { heading: `${artifactMarkdownLabels.section} ${index + 1}`, body: section };
     }
     const record = section as Record<string, unknown>;
-    const heading = String(record.heading ?? record.title ?? `Section ${index + 1}`);
+    const heading = String(record.heading ?? record.title ?? `${artifactMarkdownLabels.section} ${index + 1}`);
     const body = record.body ?? record.content ?? '';
     if (Array.isArray(body)) return { heading, body: body.map(String) };
     return { heading, body: String(body) };
@@ -76,5 +77,6 @@ export function download(filename: string, content: string, type: string) {
 }
 
 export function artifactFileName(artifact: Artifact, extension: string) {
-  return `${artifact.artifactType.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.${extension}`;
+  const slug = artifact.artifactType.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return `${slug || 'artifact'}.${extension}`;
 }

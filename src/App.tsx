@@ -37,6 +37,7 @@ import {
   type UploadedDocument,
 } from './documentClient';
 import { artifactFileName, artifactToMarkdown, download } from './format';
+import { agentLabel, artifactTitleLabel, artifactTypeLabel, normalizeArtifactType, stageDescription, stageTitle, statusLabel } from './i18n';
 import { buildPresentationHtml, isFinalPresentationArtifact, presentationFileName } from './reportBuilder';
 import { clearState, loadState, saveState } from './storage';
 import type { AppState, Artifact, ArtifactChatMessage, ArtifactEditProposal, Project, Stage } from './types';
@@ -91,10 +92,10 @@ function resetStageTree(state: AppState, stageId: string): AppState {
 function changedRows(artifact: Artifact, proposal: ArtifactEditProposal) {
   const proposed = proposal.revisedArtifact;
   const rows = [
-    { label: 'Title', current: artifact.artifactTitle, proposed: proposed.artifactTitle },
-    { label: 'Type', current: artifact.artifactType, proposed: proposed.artifactType },
-    { label: 'Summary', current: artifact.summary, proposed: proposed.summary },
-    { label: 'Artifact Markdown', current: artifact.content, proposed: proposed.content },
+    { label: 'כותרת', current: artifact.artifactTitle, proposed: proposed.artifactTitle },
+    { label: 'סוג תוצר', current: artifactTypeLabel(artifact.artifactType), proposed: artifactTypeLabel(proposed.artifactType) },
+    { label: 'תקציר', current: artifact.summary, proposed: proposed.summary },
+    { label: 'Markdown של התוצר', current: artifact.content, proposed: proposed.content },
   ];
   return rows.filter((row) => row.current.trim() !== row.proposed.trim());
 }
@@ -118,11 +119,11 @@ function downloadArtifactPresentation(project: Project, artifact: Artifact, arti
 }
 
 function displayValue(value: string) {
-  return value.trim() || 'Empty';
+  return value.trim() || 'ריק';
 }
 
 function StatusPill({ status }: { status: string }) {
-  return <span className={`status status-${status}`}>{status}</span>;
+  return <span className={`status status-${status}`}>{statusLabel(status)}</span>;
 }
 
 function IconButton({
@@ -168,12 +169,12 @@ function DocumentUploadPanel({
     <section className="document-upload">
       <div className="document-upload-header">
         <div>
-          <p className="eyebrow">Local Docs</p>
-          <h2>{indexedCount} indexed sources</h2>
+          <p className="eyebrow">מסמכים מקומיים</p>
+          <h2>{indexedCount} מקורות באינדקס</h2>
         </div>
         <label className="upload-button">
           <Upload size={17} />
-          Upload
+          העלאה
           <input
             type="file"
             accept=".pdf,.docx,.doc"
@@ -189,7 +190,7 @@ function DocumentUploadPanel({
       {uploading ? (
         <p className="document-note">
           <RefreshCw size={15} />
-          Converting and indexing...
+          ממיר ומאנדקס...
         </p>
       ) : null}
       {error ? (
@@ -206,29 +207,29 @@ function DocumentUploadPanel({
               <span>
                 <strong>{document.filename}</strong>
                 <small>
-                  {document.fileType.toUpperCase()} · {document.chunkCount} chunks
+                  <span dir="ltr">{document.fileType.toUpperCase()}</span> · {document.chunkCount} מקטעים
                 </small>
                 {document.error ? <small className="document-error-text">{document.error}</small> : null}
               </span>
               <StatusPill status={document.status} />
               <div className="document-actions">
-                <IconButton label={`Preview ${document.filename}`} onClick={() => onPreview(document)} disabled={document.status !== 'indexed'}>
+                <IconButton label={`תצוגה מקדימה של ${document.filename}`} onClick={() => onPreview(document)} disabled={document.status !== 'indexed'}>
                   <Eye size={17} />
                 </IconButton>
-                <IconButton label={`Download Markdown for ${document.filename}`} onClick={() => onDownload(document)} disabled={document.status !== 'indexed'}>
+                <IconButton label={`הורדת Markdown עבור ${document.filename}`} onClick={() => onDownload(document)} disabled={document.status !== 'indexed'}>
                   <Download size={17} />
                 </IconButton>
-                <IconButton label={`Retry indexing ${document.filename}`} onClick={() => onRetry(document)} disabled={document.status !== 'failed' || uploading}>
+                <IconButton label={`ניסיון אינדוקס נוסף עבור ${document.filename}`} onClick={() => onRetry(document)} disabled={document.status !== 'failed' || uploading}>
                   <RefreshCw size={17} />
                 </IconButton>
-                <IconButton label={`Remove ${document.filename}`} onClick={() => onDelete(document)}>
+                <IconButton label={`הסרת ${document.filename}`} onClick={() => onDelete(document)}>
                   <Trash2 size={17} />
                 </IconButton>
               </div>
             </article>
           ))
         ) : (
-          <p className="empty-copy">Upload PDF, DOCX, or DOC files for the agents to search locally.</p>
+          <p className="empty-copy">העלו קובצי PDF, DOCX או DOC כדי שהסוכנים יוכלו לחפש בהם מקומית.</p>
         )}
       </div>
     </section>
@@ -264,24 +265,24 @@ function ProjectPanel({
     <section className="project-panel">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Human User</p>
-          <h1>AYIT Workflow</h1>
+          <p className="eyebrow">משתמש אנושי</p>
+          <h1>תהליך AYIT</h1>
         </div>
-        <IconButton label="Reset workspace" onClick={onReset}>
+        <IconButton label="איפוס סביבת העבודה" onClick={onReset}>
           <RotateCcw size={18} />
         </IconButton>
       </div>
       <div className="project-grid">
         <label>
-          Project
+          פרויקט
           <input value={project.name} onChange={(event) => onChange(updateProject(project, 'name', event.target.value))} />
         </label>
         <label>
-          Sponsor
+          נותן חסות
           <input value={project.sponsor} onChange={(event) => onChange(updateProject(project, 'sponsor', event.target.value))} />
         </label>
         <label>
-          Decision deadline
+          מועד החלטה
           <input
             type="date"
             value={project.decisionDeadline}
@@ -290,7 +291,7 @@ function ProjectPanel({
         </label>
       </div>
       <label>
-        Problem statement
+        הגדרת הבעיה
         <textarea
           rows={3}
           value={project.problemStatement}
@@ -299,7 +300,7 @@ function ProjectPanel({
       </label>
       <div className="project-grid two">
         <label>
-          Stakeholders
+          בעלי עניין
           <textarea
             rows={3}
             value={project.stakeholders}
@@ -307,7 +308,7 @@ function ProjectPanel({
           />
         </label>
         <label>
-          Constraints
+          אילוצים
           <textarea
             rows={3}
             value={project.constraints}
@@ -359,8 +360,8 @@ function StageCard({
       <button className="stage-main" type="button" onClick={onOpen}>
         <span className="step">{stage.step}</span>
         <span>
-          <strong>{stage.title}</strong>
-          <small>{stage.description}</small>
+          <strong>{stageTitle(stage)}</strong>
+          <small>{stageDescription(stage)}</small>
         </span>
         <ChevronRight size={18} />
       </button>
@@ -369,17 +370,17 @@ function StageCard({
         {stage.usesSearch ? (
           <span className="search-tag">
             <Search size={14} />
-            search
+            חיפוש
           </span>
         ) : null}
         <span className="rag-tag">
           <Library size={14} />
-          rag
+          מסמכים
         </span>
       </div>
       <div className="agent-list">
         {stage.agentApps.map((agent) => (
-          <span key={agent}>{agent.replace(/_/g, ' ')}</span>
+          <span key={agent}>{agentLabel(agent)}</span>
         ))}
       </div>
       {error ? (
@@ -391,15 +392,15 @@ function StageCard({
       <div className="stage-actions">
         <button className="secondary" type="button" onClick={onEditPrompt}>
           <FileText size={16} />
-          Prompt
+          הנחיות
         </button>
         <button className="secondary" type="button" onClick={onRerun} disabled={!canRerun}>
           <RotateCcw size={16} />
-          Rerun
+          הרצה מחדש
         </button>
         <button className="run-button" type="button" onClick={status === 'error' ? onRetry : onRun} disabled={!canRun && status !== 'error'}>
           {status === 'error' ? <RefreshCw size={17} /> : <Play size={17} />}
-          {status === 'error' ? 'Retry' : 'Run'}
+          {status === 'error' ? 'ניסיון נוסף' : 'הרצה'}
         </button>
       </div>
     </article>
@@ -420,8 +421,8 @@ function GatePanel({
     <section className="gate-panel">
       <div className="gate-row solution-gate">
         <div>
-          <p className="eyebrow">Optional Focus</p>
-          <h2>Preferred Solutions</h2>
+          <p className="eyebrow">מיקוד אופציונלי</p>
+          <h2>פתרונות מועדפים</h2>
         </div>
         <form
           onSubmit={(event) => {
@@ -432,10 +433,10 @@ function GatePanel({
             setSolution('');
           }}
         >
-          <input disabled={!matrix} value={solution} onChange={(event) => setSolution(event.target.value)} placeholder="Option or solution path" />
+          <input disabled={!matrix} value={solution} onChange={(event) => setSolution(event.target.value)} placeholder="אפשרות או כיוון פתרון" />
           <button type="submit" disabled={!matrix || !solution.trim()}>
             <Save size={17} />
-            Add
+            הוספה
           </button>
         </form>
       </div>
@@ -474,7 +475,7 @@ function ArtifactList({
     <section className={embedded ? 'artifact-list embedded' : 'artifact-list'}>
       <div className="section-heading compact">
         <div>
-          <p className="eyebrow">Artifacts</p>
+          <p className="eyebrow">תוצרים</p>
           <h2>{artifacts.length}</h2>
         </div>
       </div>
@@ -482,8 +483,8 @@ function ArtifactList({
         <button key={artifact.id} className={selectedId === artifact.id ? 'artifact-item selected' : 'artifact-item'} type="button" onClick={() => onSelect(artifact.id)}>
           <FileText size={17} />
           <span>
-            <strong>{artifact.artifactType}</strong>
-            <small>{artifact.agentApp.replace(/_/g, ' ')}</small>
+            <strong>{artifactTypeLabel(artifact.artifactType)}</strong>
+            <small>{agentLabel(artifact.agentApp)}</small>
           </span>
         </button>
       ))}
@@ -532,7 +533,7 @@ function ArtifactPanel({
     return (
       <section className="artifact-panel empty">
         <FileText size={34} />
-        <h2>No artifact selected</h2>
+        <h2>לא נבחר תוצר</h2>
       </section>
     );
   }
@@ -543,38 +544,38 @@ function ArtifactPanel({
     <section className="artifact-panel">
       <div className="artifact-toolbar">
         <div>
-          <p className="eyebrow">{artifact.parseStatus}</p>
-          <h2>{artifact.artifactTitle}</h2>
+          <p className="eyebrow">{statusLabel(artifact.parseStatus)}</p>
+          <h2>{artifactTitleLabel(artifact.artifactTitle)}</h2>
         </div>
         <div className="toolbar-actions">
-          <IconButton label="Download Markdown" onClick={() => download(artifactFileName(artifact, 'md'), artifact.content, 'text/markdown')}>
+          <IconButton label="הורדת Markdown" onClick={() => download(artifactFileName(artifact, 'md'), artifact.content, 'text/markdown')}>
             <Download size={18} />
           </IconButton>
-          <IconButton label="Download JSON" onClick={() => download(artifactFileName(artifact, 'json'), JSON.stringify(artifact, null, 2), 'application/json')}>
+          <IconButton label="הורדת JSON" onClick={() => download(artifactFileName(artifact, 'json'), JSON.stringify(artifact, null, 2), 'application/json')}>
             <FileJson size={18} />
           </IconButton>
           {canViewPresentation ? (
-            <IconButton label="View Presentation" onClick={() => viewArtifactPresentation(project, artifact, artifacts)}>
+            <IconButton label="צפייה במצגת" onClick={() => viewArtifactPresentation(project, artifact, artifacts)}>
               <MonitorPlay size={18} />
             </IconButton>
           ) : null}
           {canViewPresentation ? (
-            <IconButton label="Download Presentation" onClick={() => downloadArtifactPresentation(project, artifact, artifacts)}>
+            <IconButton label="הורדת מצגת" onClick={() => downloadArtifactPresentation(project, artifact, artifacts)}>
               <FileDown size={18} />
             </IconButton>
           ) : null}
           {canViewPresentation ? (
-            <IconButton label="Regenerate Presentation" onClick={onRegeneratePresentation} disabled={isRegeneratingPresentation}>
+            <IconButton label="יצירת מצגת מחדש" onClick={onRegeneratePresentation} disabled={isRegeneratingPresentation}>
               <RefreshCw size={18} />
             </IconButton>
           ) : null}
-          <IconButton label="Print" onClick={() => window.print()}>
+          <IconButton label="הדפסה" onClick={() => window.print()}>
             <Printer size={18} />
           </IconButton>
         </div>
       </div>
       <label>
-        Summary
+        תקציר
         <textarea
           rows={3}
           value={artifact.summary}
@@ -583,22 +584,22 @@ function ArtifactPanel({
       </label>
       <div className="editor">
         <div className="editor-heading">
-          <span>Artifact Markdown</span>
+          <span>Markdown של התוצר</span>
           <div className="editor-actions">
             <IconButton
-              label={isMarkdownRtl ? 'Show Markdown LTR' : 'Show Markdown RTL'}
+              label={isMarkdownRtl ? 'הצגת Markdown משמאל לימין' : 'הצגת Markdown מימין לשמאל'}
               onClick={() => setMarkdownDirection((current) => (current === 'rtl' ? 'ltr' : 'rtl'))}
             >
               {isMarkdownRtl ? <AlignLeft size={18} /> : <AlignRight size={18} />}
             </IconButton>
-            <IconButton label={isMarkdownEditing ? 'Preview Markdown' : 'Edit Markdown'} onClick={() => setIsMarkdownEditing((current) => !current)}>
+            <IconButton label={isMarkdownEditing ? 'תצוגה מקדימה של Markdown' : 'עריכת Markdown'} onClick={() => setIsMarkdownEditing((current) => !current)}>
               {isMarkdownEditing ? <Eye size={18} /> : <Pencil size={18} />}
             </IconButton>
           </div>
         </div>
         {isMarkdownEditing ? (
           <textarea
-            aria-label="Artifact Markdown"
+            aria-label="Markdown של התוצר"
             dir={markdownDirection}
             rows={18}
             value={artifact.content}
@@ -627,7 +628,7 @@ function ArtifactPanel({
 function ProposalDiff({ artifact, proposal }: { artifact: Artifact; proposal: ArtifactEditProposal }) {
   const rows = changedRows(artifact, proposal);
   if (!rows.length) {
-    return <p className="empty-copy">The proposal does not change the current artifact text.</p>;
+    return <p className="empty-copy">ההצעה לא משנה את הטקסט הנוכחי של התוצר.</p>;
   }
 
   return (
@@ -637,11 +638,11 @@ function ProposalDiff({ artifact, proposal }: { artifact: Artifact; proposal: Ar
           <h3>{row.label}</h3>
           <div className="diff-columns">
             <div>
-              <span>Current</span>
+              <span>נוכחי</span>
               <pre>{displayValue(row.current)}</pre>
             </div>
             <div>
-              <span>Proposed</span>
+              <span>מוצע</span>
               <pre>{displayValue(row.proposed)}</pre>
             </div>
           </div>
@@ -677,8 +678,8 @@ function ArtifactEditChat({
     <section className="artifact-chat">
       <div className="chat-heading">
         <div>
-          <p className="eyebrow">Artifact Edit Chat</p>
-          <h2>Review before applying</h2>
+          <p className="eyebrow">שיחת עריכת תוצר</p>
+          <h2>בדיקה לפני החלה</h2>
         </div>
         <MessageSquare size={20} />
       </div>
@@ -687,17 +688,17 @@ function ArtifactEditChat({
         {messages.length ? (
           messages.map((message) => (
             <div key={message.id} className={`chat-message ${message.role}`}>
-              <span>{message.role === 'user' ? 'You' : 'Editor'}</span>
+              <span>{message.role === 'user' ? 'את/ה' : 'עורך'}</span>
               <p>{message.content}</p>
             </div>
           ))
         ) : (
-          <p className="empty-copy">Ask for a focused edit, then review the proposed changes before they touch the artifact.</p>
+          <p className="empty-copy">בקשו עריכה ממוקדת, ואז בדקו את השינויים המוצעים לפני שהם נוגעים בתוצר.</p>
         )}
         {isRunning ? (
           <div className="chat-message assistant">
-            <span>Editor</span>
-            <p>Reviewing the artifact...</p>
+            <span>עורך</span>
+            <p>בודק את התוצר...</p>
           </div>
         ) : null}
       </div>
@@ -713,17 +714,17 @@ function ArtifactEditChat({
         <section className="proposal-review">
           <div className="proposal-heading">
             <div>
-              <p className="eyebrow">Pending Review</p>
+              <p className="eyebrow">ממתין לבדיקה</p>
               <h2>{pendingProposal.changeSummary}</h2>
             </div>
             <div className="proposal-actions">
               <button className="secondary" type="button" onClick={() => onReject(pendingProposal)}>
                 <X size={17} />
-                Reject
+                דחייה
               </button>
               <button className="run-button" type="button" onClick={() => onApply(artifact, pendingProposal)}>
                 <Check size={17} />
-                Apply
+                החלה
               </button>
             </div>
           </div>
@@ -744,12 +745,12 @@ function ArtifactEditChat({
           rows={3}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="Describe the artifact edit to propose"
+          placeholder="תארו את עריכת התוצר שתרצו להציע"
           disabled={isRunning}
         />
         <button className="run-button" type="submit" disabled={!canSend}>
           <Send size={17} />
-          Send
+          שליחה
         </button>
       </form>
     </section>
@@ -777,17 +778,17 @@ function PromptEditorModal({
 
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
-      <section className="prompt-modal" role="dialog" aria-modal="true" aria-label={`Edit prompts for ${stage.title}`} onClick={(event) => event.stopPropagation()}>
+      <section className="prompt-modal" role="dialog" aria-modal="true" aria-label={`עריכת הנחיות עבור ${stageTitle(stage)}`} onClick={(event) => event.stopPropagation()}>
         <div className="prompt-modal-header">
           <div>
-            <p className="eyebrow">System Prompt</p>
-            <h2>{stage.title}</h2>
+            <p className="eyebrow">הנחיות מערכת</p>
+            <h2>{stageTitle(stage)}</h2>
           </div>
-          <button className="icon-button" type="button" aria-label="Close prompt editor" onClick={onClose}>
+          <button className="icon-button" type="button" aria-label="סגירת עורך ההנחיות" onClick={onClose}>
             <X size={18} />
           </button>
         </div>
-        <p className="prompt-help">Edit each agent instruction before running this stage. Saved changes apply only to this UI session state.</p>
+        <p className="prompt-help">ערכו את הנחיות הסוכן לפני הרצת השלב. תוכן ההנחיות נשאר באנגלית ונשמר רק בסשן הנוכחי של הממשק.</p>
         {instructionsError ? (
           <p className="stage-error">
             <AlertCircle size={15} />
@@ -799,19 +800,19 @@ function PromptEditorModal({
             const key = promptOverrideKey(stage.id, agentApp);
             return (
               <label key={key}>
-                {agentApp.replace(/_/g, ' ')}
-                <textarea rows={8} value={drafts[key] ?? ''} onChange={(event) => onChange(stage.id, agentApp, event.target.value)} />
+                {agentLabel(agentApp)}
+                <textarea dir="ltr" lang="en" rows={8} value={drafts[key] ?? ''} onChange={(event) => onChange(stage.id, agentApp, event.target.value)} />
               </label>
             );
           })}
         </div>
         <div className="prompt-modal-actions">
           <button className="secondary" type="button" onClick={onClose}>
-            Cancel
+            ביטול
           </button>
           <button className="run-button" type="button" onClick={onSave}>
             <Save size={17} />
-            Save prompts
+            שמירת הנחיות
           </button>
         </div>
       </section>
@@ -838,17 +839,17 @@ function DocumentPreviewModal({
 
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
-      <section className="prompt-modal document-preview-modal" role="dialog" aria-modal="true" aria-label={`Preview ${document.filename}`} onClick={(event) => event.stopPropagation()}>
+      <section className="prompt-modal document-preview-modal" role="dialog" aria-modal="true" aria-label={`תצוגה מקדימה של ${document.filename}`} onClick={(event) => event.stopPropagation()}>
         <div className="prompt-modal-header">
           <div>
-            <p className="eyebrow">Converted Markdown</p>
+            <p className="eyebrow">Markdown מומר</p>
             <h2>{document.filename}</h2>
           </div>
           <div className="toolbar-actions">
-            <IconButton label="Download Markdown" onClick={onDownload} disabled={!markdown.trim()}>
+            <IconButton label="הורדת Markdown" onClick={onDownload} disabled={!markdown.trim()}>
               <Download size={18} />
             </IconButton>
-            <IconButton label="Close document preview" onClick={onClose}>
+            <IconButton label="סגירת תצוגת המסמך" onClick={onClose}>
               <X size={18} />
             </IconButton>
           </div>
@@ -856,7 +857,7 @@ function DocumentPreviewModal({
         {loading ? (
           <p className="document-note">
             <RefreshCw size={15} />
-            Loading Markdown...
+            טוען Markdown...
           </p>
         ) : null}
         {error ? (
@@ -865,7 +866,7 @@ function DocumentPreviewModal({
             {error}
           </p>
         ) : null}
-        <pre className="document-preview">{markdown || 'No Markdown available.'}</pre>
+        <pre className="document-preview" dir="auto">{markdown || 'אין Markdown זמין.'}</pre>
       </section>
     </div>
   );
@@ -876,7 +877,7 @@ function ApiNotice({ hasKey }: { hasKey: boolean }) {
     return (
       <aside className="api-notice ready">
         <Check size={18} />
-        Running in deployed mode. Agent credentials are read from server environment.
+        המערכת רצה במצב פרוס. פרטי הגישה לסוכנים נקראים מסביבת השרת.
       </aside>
     );
   }
@@ -885,14 +886,14 @@ function ApiNotice({ hasKey }: { hasKey: boolean }) {
     return (
       <aside className="api-notice ready">
         <Check size={18} />
-        Gemini key detected in local env. Start ADK with <code>npm run adk</code>.
+        מפתח Gemini זוהה בסביבה המקומית. להפעלת ADK הריצו: <code dir="ltr">npm run adk</code>
       </aside>
     );
   }
   return (
     <aside className="api-notice warning">
       <AlertCircle size={18} />
-      Add <code>GOOGLE_API_KEY</code> or <code>GEMINI_API_KEY</code> to <code>.env</code>, then restart Vite.
+      הוסיפו <code dir="ltr">GOOGLE_API_KEY</code> או <code dir="ltr">GEMINI_API_KEY</code> לקובץ <code dir="ltr">.env</code>, ואז הפעילו מחדש את Vite.
     </aside>
   );
 }
@@ -927,7 +928,7 @@ export function App() {
       })
       .catch((error) => {
         if (cancelled) return;
-        setAgentInstructionError(error instanceof Error ? error.message : 'Unable to load agent instructions');
+        setAgentInstructionError(error instanceof Error ? error.message : 'לא ניתן לטעון את הנחיות הסוכן');
       });
     return () => {
       cancelled = true;
@@ -944,7 +945,7 @@ export function App() {
       })
       .catch((error) => {
         if (cancelled) return;
-        setDocumentError(error instanceof Error ? error.message : 'Unable to load uploaded documents');
+        setDocumentError(error instanceof Error ? error.message : 'לא ניתן לטעון את המסמכים שהועלו');
       });
     return () => {
       cancelled = true;
@@ -967,7 +968,7 @@ export function App() {
         ...current,
         errors: {
           ...current.errors,
-          [stage.id]: 'Gemini key missing in local dev. Configure .env and restart Vite.',
+          [stage.id]: 'חסר מפתח Gemini בפיתוח מקומי. הגדירו את .env והפעילו מחדש את Vite.',
         },
       }));
       return;
@@ -1013,7 +1014,7 @@ export function App() {
       setState((current) => ({
         ...current,
         artifacts: [
-          ...current.artifacts.filter((artifact) => !stage.artifactTypes.includes(artifact.artifactType)),
+          ...current.artifacts.filter((artifact) => !stage.artifactTypes.includes(normalizeArtifactType(artifact.artifactType))),
           ...artifacts,
         ],
         runs: [...current.runs, ...runs],
@@ -1021,7 +1022,7 @@ export function App() {
         errors: { ...current.errors, [stage.id]: '' },
       }));
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown ADK error';
+      const message = error instanceof Error ? error.message : 'שגיאת ADK לא ידועה';
       setState((current) => ({
         ...current,
         errors: { ...current.errors, [stage.id]: message },
@@ -1050,7 +1051,7 @@ export function App() {
     if (!hasGeminiKey) {
       setArtifactEditErrors((current) => ({
         ...current,
-        [artifact.id]: 'Gemini key missing in local dev. Configure .env and restart Vite.',
+        [artifact.id]: 'חסר מפתח Gemini בפיתוח מקומי. הגדירו את .env והפעילו מחדש את Vite.',
       }));
       return;
     }
@@ -1122,7 +1123,7 @@ export function App() {
         ],
       }));
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown artifact editor error';
+      const errorMessage = error instanceof Error ? error.message : 'שגיאת עורך תוצרים לא ידועה';
       setArtifactEditErrors((current) => ({ ...current, [artifact.id]: errorMessage }));
       setState((current) => ({
         ...current,
@@ -1217,7 +1218,7 @@ export function App() {
       }
       await refreshDocuments();
     } catch (error) {
-      setDocumentError(error instanceof Error ? error.message : 'Unable to upload document');
+      setDocumentError(error instanceof Error ? error.message : 'לא ניתן להעלות את המסמך');
       await refreshDocuments().catch(() => undefined);
     } finally {
       setDocumentsLoading(false);
@@ -1232,7 +1233,7 @@ export function App() {
     try {
       setDocumentPreviewMarkdown(await fetchDocumentMarkdown(document.id));
     } catch (error) {
-      setDocumentPreviewError(error instanceof Error ? error.message : 'Unable to load converted Markdown');
+      setDocumentPreviewError(error instanceof Error ? error.message : 'לא ניתן לטעון את ה-Markdown המומר');
     } finally {
       setDocumentPreviewLoading(false);
     }
@@ -1243,7 +1244,7 @@ export function App() {
       const markdown = previewDocument?.id === document.id && documentPreviewMarkdown ? documentPreviewMarkdown : await fetchDocumentMarkdown(document.id);
       download(`${document.filename.replace(/\.[^.]+$/, '')}.md`, markdown, 'text/markdown');
     } catch (error) {
-      setDocumentError(error instanceof Error ? error.message : 'Unable to download converted Markdown');
+      setDocumentError(error instanceof Error ? error.message : 'לא ניתן להוריד את ה-Markdown המומר');
     }
   }
 
@@ -1254,7 +1255,7 @@ export function App() {
       await retryDocument(document.id);
       await refreshDocuments();
     } catch (error) {
-      setDocumentError(error instanceof Error ? error.message : 'Unable to retry uploaded document');
+      setDocumentError(error instanceof Error ? error.message : 'לא ניתן לנסות מחדש את המסמך שהועלה');
       await refreshDocuments().catch(() => undefined);
     } finally {
       setDocumentsLoading(false);
@@ -1271,13 +1272,13 @@ export function App() {
       }
       await refreshDocuments();
     } catch (error) {
-      setDocumentError(error instanceof Error ? error.message : 'Unable to remove uploaded document');
+      setDocumentError(error instanceof Error ? error.message : 'לא ניתן להסיר את המסמך שהועלה');
     }
   }
 
   return (
     <main>
-      <div className="app-shell">
+      <div className="app-shell" lang="he" dir="rtl">
         <ProjectPanel
           project={state.project}
           documents={documents}
@@ -1300,17 +1301,17 @@ export function App() {
           <div className={isWorkflowBoardCollapsed ? 'board collapsed' : 'board'}>
             <div className="board-header">
               <div>
-                <p className="eyebrow">Workflow Board</p>
-                <h2>{activeStage.title}</h2>
+                <p className="eyebrow">לוח עבודה</p>
+                <h2>{stageTitle(activeStage)}</h2>
               </div>
               <div className="board-actions">
                 <StatusPill status={projectReady ? 'ready' : 'locked'} />
                 <button
                   className="icon-button board-toggle"
                   type="button"
-                  aria-label={isWorkflowBoardCollapsed ? 'Expand workflow board' : 'Collapse workflow board'}
+                  aria-label={isWorkflowBoardCollapsed ? 'הרחבת לוח העבודה' : 'צמצום לוח העבודה'}
                   aria-expanded={!isWorkflowBoardCollapsed}
-                  title={isWorkflowBoardCollapsed ? 'Expand workflow board' : 'Collapse workflow board'}
+                  title={isWorkflowBoardCollapsed ? 'הרחבת לוח העבודה' : 'צמצום לוח העבודה'}
                   onClick={() => setIsWorkflowBoardCollapsed((current) => !current)}
                 >
                   <ChevronRight size={18} />

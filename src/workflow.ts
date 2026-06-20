@@ -1,4 +1,5 @@
 import type { AppState, ParsedArtifact, Project, Stage } from './types';
+import { normalizeArtifactType } from './i18n';
 
 export const userId = 'ayit-local-user';
 
@@ -81,7 +82,7 @@ export const stages: Stage[] = [
 ];
 
 export const defaultProject: Project = {
-  name: 'AYIT Procurement Decision',
+  name: 'החלטת רכש AYIT',
   sponsor: '',
   decisionDeadline: '',
   problemStatement: '',
@@ -91,41 +92,41 @@ export const defaultProject: Project = {
 
 export const fallbackByArtifactType: Record<string, ParsedArtifact> = {
   'Problem Definition Canvas': {
-    artifactTitle: 'Problem Definition Canvas',
+    artifactTitle: 'קנבס הגדרת בעיה',
     artifactType: 'Problem Definition Canvas',
-    summary: 'A structured framing of the procurement problem, stakeholders, success criteria, and constraints.',
+    summary: 'מסגור מובנה של בעיית הרכש, בעלי העניין, מדדי ההצלחה והאילוצים.',
     sections: [
-      { heading: 'Problem', body: 'Capture the operational problem in one sentence.' },
-      { heading: 'Stakeholders', body: 'List decision makers, affected teams, and subject-matter experts.' },
-      { heading: 'Success Criteria', body: ['Decision can be defended', 'Tradeoffs are visible', 'Evidence is traceable'] },
+      { heading: 'בעיה', body: 'נסחו את הבעיה התפעולית במשפט אחד.' },
+      { heading: 'בעלי עניין', body: 'ציינו מקבלי החלטות, צוותים מושפעים ומומחי תוכן.' },
+      { heading: 'מדדי הצלחה', body: ['ניתן להגן על ההחלטה', 'החלופות והפשרות ברורות', 'הראיות ניתנות למעקב'] },
     ],
-    risks: ['The initial problem frame may be too broad for vendor comparison.'],
-    openQuestions: ['Which constraint is non-negotiable?'],
-    recommendedNextAction: 'Generate the procurement research charter.',
+    risks: ['מסגרת הבעיה הראשונית עלולה להיות רחבה מדי להשוואת ספקים.'],
+    openQuestions: ['איזה אילוץ אינו ניתן לפשרה?'],
+    recommendedNextAction: 'צרו את צ׳רטר מחקר הרכש.',
   },
   'Procurement Research Charter': {
-    artifactTitle: 'Procurement Research Charter',
+    artifactTitle: 'צ׳רטר מחקר רכש',
     artifactType: 'Procurement Research Charter',
-    summary: 'A research charter defining scope, evaluation questions, data needs, and decision criteria.',
+    summary: 'צ׳רטר מחקר שמגדיר היקף, שאלות הערכה, צורכי נתונים וקריטריוני החלטה.',
     sections: [
-      { heading: 'Research Questions', body: ['What solution categories are viable?', 'What evidence is needed for leadership?'] },
-      { heading: 'Evaluation Criteria', body: ['Fit', 'Risk', 'Cost', 'Implementation effort', 'Vendor maturity'] },
+      { heading: 'שאלות מחקר', body: ['אילו קטגוריות פתרון רלוונטיות?', 'אילו ראיות נדרשות להנהלה?'] },
+      { heading: 'קריטריוני הערכה', body: ['התאמה', 'סיכון', 'עלות', 'מאמץ הטמעה', 'בשלות ספק'] },
     ],
-    risks: ['Criteria may need weighting before final vendor scoring.'],
-    openQuestions: ['Who owns the final decision?'],
-    recommendedNextAction: 'Plan the intelligence collection work.',
+    risks: ['ייתכן שיהיה צורך לשקלל את הקריטריונים לפני ניקוד ספקים סופי.'],
+    openQuestions: ['מי הבעלים של ההחלטה הסופית?'],
+    recommendedNextAction: 'תכננו את עבודת איסוף המודיעין.',
   },
   'Intelligence Collection Plan': {
-    artifactTitle: 'Intelligence Collection Plan',
+    artifactTitle: 'תוכנית איסוף מודיעין',
     artifactType: 'Intelligence Collection Plan',
-    summary: 'A plan for collecting market, vendor, evidence, and risk intelligence.',
+    summary: 'תוכנית לאיסוף מודיעין שוק, ספקים, ראיות וסיכונים.',
     sections: [
-      { heading: 'Sources', body: ['Vendor documentation', 'Analyst reports', 'Customer evidence', 'Security and compliance pages'] },
-      { heading: 'Collection Tasks', body: ['Map categories', 'Identify candidate vendors', 'Capture evidence quality'] },
+      { heading: 'מקורות', body: ['תיעוד ספקים', 'דוחות אנליסטים', 'ראיות מלקוחות', 'דפי אבטחה ותאימות'] },
+      { heading: 'משימות איסוף', body: ['מיפוי קטגוריות', 'זיהוי ספקים מועמדים', 'תיעוד איכות הראיות'] },
     ],
-    risks: ['Research may over-index on vendor claims without corroboration.'],
-    openQuestions: ['Which sources are acceptable for use?'],
-    recommendedNextAction: 'Continue to market research.',
+    risks: ['המחקר עלול להסתמך יותר מדי על טענות ספקים ללא אימות חיצוני.'],
+    openQuestions: ['אילו מקורות מקובלים לשימוש?'],
+    recommendedNextAction: 'המשיכו למחקר שוק.',
   },
 };
 
@@ -142,11 +143,11 @@ export const initialState: AppState = {
 };
 
 export function stageHasArtifact(state: AppState, stage: Stage): boolean {
-  return stage.artifactTypes.every((type) => state.artifacts.some((artifact) => artifact.artifactType === type));
+  return stage.artifactTypes.every((type) => state.artifacts.some((artifact) => normalizeArtifactType(artifact.artifactType) === type));
 }
 
 export function hasArtifactType(state: AppState, artifactType: string): boolean {
-  return state.artifacts.some((artifact) => artifact.artifactType === artifactType);
+  return state.artifacts.some((artifact) => normalizeArtifactType(artifact.artifactType) === artifactType);
 }
 
 export function isProjectReady(project: Project): boolean {
@@ -168,7 +169,7 @@ export function getStageStatus(state: AppState, stage: Stage, runningStageId?: s
 }
 
 export function getContextArtifacts(state: AppState, stage: Stage) {
-  if (stage.id === 'quality-review') return state.artifacts.filter((artifact) => artifact.artifactType !== 'Procurement Review Memo');
+  if (stage.id === 'quality-review') return state.artifacts.filter((artifact) => normalizeArtifactType(artifact.artifactType) !== 'Procurement Review Memo');
   if (stage.id === 'leadership-package') return state.artifacts;
-  return state.artifacts.filter((artifact) => stage.dependsOnArtifacts.includes(artifact.artifactType));
+  return state.artifacts.filter((artifact) => stage.dependsOnArtifacts.includes(normalizeArtifactType(artifact.artifactType)));
 }

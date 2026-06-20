@@ -22,7 +22,7 @@ function expectDocument(data: { document?: UploadedDocument }, message: string) 
 
 export async function fetchDocuments(): Promise<UploadedDocument[]> {
   const response = await fetch('/api/documents');
-  await expectOk(response, 'Unable to load uploaded documents');
+  await expectOk(response, 'לא ניתן לטעון את המסמכים שהועלו');
   const data = (await response.json()) as { documents?: UploadedDocument[] };
   return data.documents ?? [];
 }
@@ -34,14 +34,14 @@ export async function uploadDocument(file: File): Promise<UploadedDocument> {
     method: 'POST',
     body: formData,
   });
-  await expectOk(response, `Unable to upload ${file.name}`);
+  await expectOk(response, `לא ניתן להעלות את ${file.name}`);
   const data = (await response.json()) as { document?: UploadedDocument };
-  return expectDocument(data, `Upload for ${file.name} did not return document metadata.`);
+  return expectDocument(data, `העלאת ${file.name} לא החזירה מטא-דאטה של מסמך.`);
 }
 
 export async function fetchDocumentMarkdown(documentId: string): Promise<string> {
   const response = await fetch(`/api/documents/${documentId}/markdown`);
-  await expectOk(response, 'Unable to load converted Markdown');
+  await expectOk(response, 'לא ניתן לטעון את ה-Markdown המומר');
   return response.text();
 }
 
@@ -49,14 +49,14 @@ export async function retryDocument(documentId: string): Promise<UploadedDocumen
   const response = await fetch(`/api/documents/${documentId}/retry`, {
     method: 'POST',
   });
-  await expectOk(response, 'Unable to retry uploaded document');
+  await expectOk(response, 'לא ניתן לנסות מחדש את המסמך שהועלה');
   const data = (await response.json()) as { document?: UploadedDocument };
-  return expectDocument(data, 'Retry did not return document metadata.');
+  return expectDocument(data, 'הניסיון מחדש לא החזיר מטא-דאטה של מסמך.');
 }
 
 export async function deleteDocument(documentId: string): Promise<void> {
   const response = await fetch(`/api/documents/${documentId}`, {
     method: 'DELETE',
   });
-  await expectOk(response, 'Unable to remove uploaded document');
+  await expectOk(response, 'לא ניתן להסיר את המסמך שהועלה');
 }
