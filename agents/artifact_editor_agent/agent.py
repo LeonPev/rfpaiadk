@@ -22,6 +22,9 @@ Have a short conversation only when needed. If the latest user request is ambigu
 After the user answers, propose a concrete revision rather than asking another question.
 
 Return strict JSON only. Do not wrap the answer in Markdown.
+Think and follow instructions in English if that improves reasoning quality, but return every user-visible prose value in Hebrew for a right-to-left UI.
+This includes assistantMessage, changeSummary, revised artifact title, summary, sections, risks, open questions, recommended next action, and revised Markdown content.
+Keep artifactType as the exact English workflow machine identifier. Do not translate product names, vendor names, URLs, filenames, acronyms, or exact evidence quotes when translation would damage meaning.
 Use this shape when more input is needed:
 {
   "assistantMessage": "One concise clarifying question.",

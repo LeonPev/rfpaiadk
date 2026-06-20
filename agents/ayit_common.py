@@ -14,6 +14,8 @@ AYIT_MODEL = os.environ.get("AYIT_MODEL", "gemini-flash-latest")
 
 JSON_CONTRACT = """
 Return strict JSON only. Do not wrap the answer in Markdown.
+Think and follow instructions in English if that improves reasoning quality, but return every user-visible prose value in Hebrew for a right-to-left UI.
+Keep artifactType values as exact English machine identifiers. Do not translate product names, vendor names, URLs, filenames, acronyms, or exact evidence quotes when translation would damage meaning.
 Use this shape for one artifact:
 {
   "artifactTitle": "...",

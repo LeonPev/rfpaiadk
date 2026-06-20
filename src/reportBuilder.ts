@@ -1,4 +1,5 @@
 import type { Artifact, ArtifactSection, Project } from './types';
+import { artifactTypeLabel, normalizeArtifactType } from './i18n';
 
 type MarkdownTable = {
   headers: string[];
@@ -290,7 +291,7 @@ function sourceHtml(artifacts: Artifact[]) {
   return values
     .map(
       (artifact) => `<article class="source-card">
-        <strong dir="auto">${escapeHtml(artifact.artifactType)}</strong>
+        <strong dir="auto">${escapeHtml(artifactTypeLabel(artifact.artifactType))}</strong>
         <p dir="auto">${escapeHtml(artifact.summary || artifact.recommendedNextAction || 'מקור זמין ללא תקציר.')}</p>
       </article>`,
     )
@@ -321,11 +322,11 @@ function slide(number: number, eyebrow: string, title: string, body: string, dar
 }
 
 export function isFinalPresentationArtifact(artifact: Artifact) {
-  return artifact.stageId === finalStageId && finalPresentationTypes.has(artifact.artifactType);
+  return artifact.stageId === finalStageId && finalPresentationTypes.has(normalizeArtifactType(artifact.artifactType));
 }
 
 export function presentationFileName(project: Project, artifact: Artifact) {
-  return `${slugify(project.name)}-${slugify(artifact.artifactType)}.html`;
+  return `${slugify(project.name)}-${slugify(normalizeArtifactType(artifact.artifactType))}.html`;
 }
 
 export function buildPresentationHtml(project: Project, artifact: Artifact, artifacts: Artifact[]) {
