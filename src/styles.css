@@ -280,7 +280,13 @@ button:focus-visible {
 .board-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.continue-button {
+  min-width: 112px;
 }
 
 .board-toggle svg {

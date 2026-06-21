@@ -32,7 +32,7 @@ import {
   Workflow,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { fetchAgentInstructions, runArtifactEdit, runStage } from './adkClient';
@@ -81,6 +81,7 @@ import {
   initialState,
   isProjectReady,
   isStageReady,
+  stageHasArtifact,
   stages,
 } from './workflow';
 
@@ -1698,6 +1699,8 @@ export function App() {
   const [documentPreviewMarkdown, setDocumentPreviewMarkdown] = useState('');
   const [documentPreviewLoading, setDocumentPreviewLoading] = useState(false);
   const [documentPreviewError, setDocumentPreviewError] = useState('');
+  const [isContinuingWorkflow, setIsContinuingWorkflow] = useState(false);
+  const stateRef = useRef(state);
 
   const activeStages = activeProject?.workflowSnapshot.stages?.length ? activeProject.workflowSnapshot.stages : stages;
   const agentOptions = useMemo(() => [...builtinAgents, ...customAgents], [builtinAgents, customAgents]);
@@ -1706,6 +1709,15 @@ export function App() {
     () => (agentId: string) => agentOptions.find((agent) => agent.id === agentId)?.name ?? agentLabel(agentId),
     [agentOptions],
   );
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  function commitWorkspace(nextState: AppState) {
+    stateRef.current = nextState;
+    setState(nextState);
+  }
 
   function replaceProject(project: ProjectRecord) {
     setProjects((current) => {
@@ -1857,96 +1869,131 @@ export function App() {
   const projectReady = isProjectReady(state.project);
   const leadershipStage = activeStages.find((stage) => stage.id === 'leadership-package') ?? activeStages.at(-1);
 
-  async function executeStage(stage: Stage, options?: { forceRerun?: boolean }) {
+  async function executeStage(stage: Stage, options?: { forceRerun?: boolean; sourceState?: AppState }): Promise<AppState | undefined> {
     const forceRerun = Boolean(options?.forceRerun);
+    const sourceState = options?.sourceState ?? stateRef.current;
     if (!activeProject) return;
     if (!hasGeminiKey) {
-      setState((current) => ({
-        ...current,
+      const blockedState = {
+        ...sourceState,
         errors: {
-          ...current.errors,
+          ...sourceState.errors,
           [stage.id]: 'חסר מפתח Gemini בפיתוח מקומי. הגדירו את .env והפעילו מחדש את Vite.',
         },
-      }));
+        activeStageId: stage.id,
+      };
+      commitWorkspace(blockedState);
       return;
     }
 
-    const sourceState = forceRerun ? resetStageTree(state, activeStages, stage.id) : state;
-    if (!isStageReady(sourceState, stage, activeStages)) return;
+    const runnableState = forceRerun ? resetStageTree(sourceState, activeStages, stage.id) : sourceState;
+    if (!isStageReady(runnableState, stage, activeStages)) {
+      commitWorkspace({ ...runnableState, activeStageId: stage.id });
+      return;
+    }
 
     const stagePromptOverrides = Object.fromEntries(
       stage.agentApps
         .map((agentApp) => {
           const key = promptOverrideKey(stage.id, agentApp);
-          const override = sourceState.agentPromptOverrides[key]?.trim();
+          const override = runnableState.agentPromptOverrides[key]?.trim();
           return [agentApp, override ?? ''];
         })
         .filter(([, value]) => Boolean(value)),
     );
 
     setRunningStageId(stage.id);
-    setState((current) => {
-      const base = forceRerun ? resetStageTree(current, activeStages, stage.id) : current;
-      return {
-        ...base,
-        errors: { ...base.errors, [stage.id]: '' },
-        activeStageId: stage.id,
-      };
-    });
+    const pendingState = {
+      ...runnableState,
+      errors: { ...runnableState.errors, [stage.id]: '' },
+      activeStageId: stage.id,
+    };
+    commitWorkspace(pendingState);
 
     try {
       await activateDocumentSearchProject(activeProject.id);
-      const contextArtifacts = getContextArtifacts(sourceState, stage, activeStages);
+      const contextArtifacts = getContextArtifacts(pendingState, stage, activeStages);
       const results = await runStage(
         activeProject.id,
         stage,
-        sourceState.project,
+        pendingState.project,
         contextArtifacts,
-        sourceState.selectedSolutions,
+        pendingState.selectedSolutions,
         stagePromptOverrides,
         runnableAgentOptions,
       );
       const artifacts = results.flatMap((result) => result.artifacts);
+      const createdAt = new Date().toISOString();
       const runs = results.map((result, index) => ({
         id: `${stage.id}-${Date.now()}-${index}`,
         stageId: stage.id,
         agentApp: stage.agentApps[index],
         status: 'success' as const,
-        createdAt: new Date().toISOString(),
+        createdAt,
         prompt: result.prompt,
         events: result.events,
       }));
 
-      setState((current) => ({
-        ...current,
+      const latestState = stateRef.current;
+      const nextState = {
+        ...latestState,
         artifacts: [
-          ...current.artifacts.filter((artifact) => artifact.stageId !== stage.id),
+          ...latestState.artifacts.filter((artifact) => artifact.stageId !== stage.id),
           ...artifacts,
         ],
-        runs: [...current.runs, ...runs],
-        selectedArtifactId: artifacts.at(-1)?.id ?? current.selectedArtifactId,
-        errors: { ...current.errors, [stage.id]: '' },
-      }));
+        runs: [...latestState.runs, ...runs],
+        selectedArtifactId: artifacts.at(-1)?.id ?? latestState.selectedArtifactId,
+        errors: { ...latestState.errors, [stage.id]: '' },
+      };
+      commitWorkspace(nextState);
+      return nextState;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'שגיאת ADK לא ידועה';
-      setState((current) => ({
-        ...current,
-        errors: { ...current.errors, [stage.id]: message },
+      const latestState = stateRef.current;
+      const errorState = {
+        ...latestState,
+        errors: { ...latestState.errors, [stage.id]: message },
         runs: [
-          ...current.runs,
+          ...latestState.runs,
           {
             id: `${stage.id}-${Date.now()}`,
             stageId: stage.id,
             agentApp: stage.agentApps.at(-1) ?? stage.id,
-            status: 'error',
+            status: 'error' as const,
             createdAt: new Date().toISOString(),
             prompt: '',
             events: [],
             error: message,
           },
         ],
-      }));
+      };
+      commitWorkspace(errorState);
+      return undefined;
     } finally {
+      setRunningStageId(undefined);
+    }
+  }
+
+  function nextIncompleteStage(workspace: AppState) {
+    return activeStages.find((stage) => !stageHasArtifact(workspace, stage));
+  }
+
+  async function continueWorkflow() {
+    if (isContinuingWorkflow || runningStageId) return;
+    let nextState = stateRef.current;
+    let stage = nextIncompleteStage(nextState);
+    if (!stage || !isStageReady(nextState, stage, activeStages)) return;
+
+    setIsContinuingWorkflow(true);
+    try {
+      while (stage && isStageReady(nextState, stage, activeStages)) {
+        const result = await executeStage(stage, { sourceState: nextState });
+        if (!result || !stageHasArtifact(result, stage)) break;
+        nextState = result;
+        stage = nextIncompleteStage(nextState);
+      }
+    } finally {
+      setIsContinuingWorkflow(false);
       setRunningStageId(undefined);
     }
   }
@@ -2447,6 +2494,16 @@ export function App() {
     );
   }
 
+  const nextStageToContinue = nextIncompleteStage(state);
+  const canContinueWorkflow = Boolean(
+    activeProject &&
+      hasGeminiKey &&
+      !runningStageId &&
+      !isContinuingWorkflow &&
+      nextStageToContinue &&
+      isStageReady(state, nextStageToContinue, activeStages),
+  );
+
   return (
     <main>
       <div className="app-shell" lang="he" dir="rtl">
@@ -2497,6 +2554,17 @@ export function App() {
               </div>
               <div className="board-actions">
                 <StatusPill status={projectReady ? 'ready' : 'locked'} />
+                <button
+                  className="run-button continue-button"
+                  type="button"
+                  onClick={continueWorkflow}
+                  disabled={!canContinueWorkflow}
+                  aria-label="Continue workflow"
+                  title="Continue"
+                >
+                  <Play size={17} />
+                  Continue
+                </button>
                 <button
                   className="icon-button board-toggle"
                   type="button"
