@@ -156,27 +156,109 @@ function artifactContext(artifacts: Artifact[]) {
     .join('\n\n---\n\n');
 }
 
-function projectContext(project: Project) {
-  const fields: Array<[string, string | undefined]> = [
-    ['1. מה הפרויקט / What project', project.name],
-    ['2. תיאור פשוט של הפרויקט במשפט אחד / Simple one-sentence project description', project.projectSimpleDescription],
-    ['3. למה עכשיו / Why now', project.whyNow],
-    ['4. מה הסיבה לצאת לפרויקט עכשיו: צורך, שינוי, הזדמנות או דחיפות / Reason to start now', project.whyNowReason],
-    ['5. מה עבד טוב עד היום / What has worked well so far', project.workedSoFar],
-    ['6. מה בתהליך הקודם / במצב הקיים כן עבד ושווה לשמר / Existing strengths to preserve', project.workedSoFarDetails],
-    ['7. מה לא עבד טוב עד היום / What has not worked well so far', project.notWorkedSoFar],
-    ['8. מה בתהליך הקודם / במצב הקיים יצר קושי, חיכוך, בזבוז או בלבול / Existing friction, waste, or confusion', project.notWorkedSoFarDetails],
-    ['9. לאן רוצים להגיע / Desired destination', project.desiredOutcome],
-    ['10. מה התוצאה הרצויה או השינוי המרכזי שנרצה לראות / Desired result or central change', project.desiredOutcomeDetails],
-    ['11. מה בפנים / In scope', project.inScope],
-    ['12. הדברים המרכזיים שהפרויקט כן יעסוק בהם / Main things the project will address', project.inScopeDetails],
-    ['13. מה בחוץ / Out of scope', project.outOfScope],
-    ['14. דברים חשובים שלא חלק מהפרויקט כרגע / Important things outside the current project', project.outOfScopeDetails],
-    ['15. איך מודדים הצלחה / How success is measured', project.successMeasures],
-    ['16. סימנים ברורים לכך שהפרויקט השיג את מטרתו / Clear signs the project achieved its goal', project.successSignals],
-  ];
+const humanInputArtifactType = 'Human Source Input';
 
-  return fields.map(([label, value]) => `${label}: ${value?.trim() || 'Unspecified'}`).join('\n');
+type ProjectInputRow = {
+  label: string;
+  promptLabel: string;
+  value: string;
+};
+
+function mergedProjectValue(...values: Array<string | undefined>) {
+  const seen = new Set<string>();
+  return values
+    .map((value) => value?.trim())
+    .filter((value): value is string => Boolean(value))
+    .filter((value) => {
+      if (seen.has(value)) return false;
+      seen.add(value);
+      return true;
+    })
+    .join('\n');
+}
+
+function projectInputRows(project: Project): ProjectInputRow[] {
+  return [
+    {
+      label: '1. מה הפרויקט',
+      promptLabel: '1. מה הפרויקט / What project',
+      value: mergedProjectValue(project.name, project.projectSimpleDescription),
+    },
+    {
+      label: '2. למה עכשיו',
+      promptLabel: '2. למה עכשיו / Why now',
+      value: mergedProjectValue(project.whyNow, project.whyNowReason),
+    },
+    {
+      label: '3. מה עבד טוב עד היום',
+      promptLabel: '3. מה עבד טוב עד היום / What has worked well so far',
+      value: mergedProjectValue(project.workedSoFar, project.workedSoFarDetails),
+    },
+    {
+      label: '4. מה לא עבד טוב עד היום',
+      promptLabel: '4. מה לא עבד טוב עד היום / What has not worked well so far',
+      value: mergedProjectValue(project.notWorkedSoFar, project.notWorkedSoFarDetails),
+    },
+    {
+      label: '5. לאן רוצים להגיע',
+      promptLabel: '5. לאן רוצים להגיע / Desired destination',
+      value: mergedProjectValue(project.desiredOutcome, project.desiredOutcomeDetails),
+    },
+    {
+      label: '6. מה בפנים',
+      promptLabel: '6. מה בפנים / In scope',
+      value: mergedProjectValue(project.inScope, project.inScopeDetails),
+    },
+    {
+      label: '7. מה בחוץ',
+      promptLabel: '7. מה בחוץ / Out of scope',
+      value: mergedProjectValue(project.outOfScope, project.outOfScopeDetails),
+    },
+    {
+      label: '8. איך מודדים הצלחה',
+      promptLabel: '8. איך מודדים הצלחה / How success is measured',
+      value: mergedProjectValue(project.successMeasures, project.successSignals),
+    },
+  ];
+}
+
+function projectContext(project: Project) {
+  return projectInputRows(project).map((row) => `${row.promptLabel}: ${row.value || 'Unspecified'}`).join('\n');
+}
+
+function projectInputMarkdown(project: Project) {
+  return `# קלט המשתמש
+
+${projectInputRows(project)
+  .map((row) => `## ${row.label}\n${row.value || 'לא צוין.'}`)
+  .join('\n\n')}
+`;
+}
+
+export function createHumanInputArtifact(stage: Stage, project: Project): Artifact {
+  const rows = projectInputRows(project);
+  const missingLabels = rows.filter((row) => !row.value).map((row) => row.label);
+  const content = projectInputMarkdown(project);
+
+  return {
+    id: newId('artifact'),
+    stageId: stage.id,
+    agentApp: 'human_input',
+    createdAt: new Date().toISOString(),
+    artifactTitle: 'קלט המשתמש',
+    artifactType: humanInputArtifactType,
+    summary: 'תיעוד מקור של תשובות המשתמש לשדות הפרויקט בתחילת התהליך.',
+    sections: rows.map((row) => ({
+      heading: row.label,
+      body: row.value || 'לא צוין.',
+    })),
+    risks: missingLabels.length ? ['חלק משדות הקלט לא מולאו ולכן התוצרים הבאים צריכים לשמר אי-ודאות.'] : [],
+    openQuestions: missingLabels.map((label) => `${label}: חסר קלט משתמש.`),
+    recommendedNextAction: 'השתמשו בקלט זה כמקור אנושי לצד התוצרים שנוצרו על ידי הסוכנים.',
+    content,
+    rawText: content,
+    parseStatus: 'parsed',
+  };
 }
 
 function chatContext(messages: ArtifactChatMessage[]) {
@@ -247,7 +329,7 @@ Generate the target artifact type(s): ${targetArtifacts}.
 
 Core rule: agents do not talk directly to each other. Treat the upstream artifacts below as the source of truth.
 
-For the first workflow stage, treat every non-empty Project context field as human source input and account for all 16 fields in the generated artifact. When fields are sparse or missing, preserve that uncertainty as open questions instead of inventing details.
+For the first workflow stage, treat every non-empty Project context field as human source input and account for all 8 fields in the generated artifact. When fields are sparse or missing, preserve that uncertainty as open questions instead of inventing details.
 
 Language rule: think and follow instructions in English if that improves reasoning quality, but every user-visible prose value you return must be in Hebrew for a right-to-left UI. This includes artifactTitle, summary, section headings, section body text, risks, openQuestions, and recommendedNextAction. Keep product names, vendor names, URLs, filenames, acronyms, and exact evidence quotes unchanged when translation would damage meaning. The artifactType field is a machine identifier and must remain exactly one of the requested English artifact type strings.
 

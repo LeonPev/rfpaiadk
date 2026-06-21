@@ -102,21 +102,13 @@ export const stages: Stage[] = [
 
 export const defaultProject: Project = {
   name: 'החלטת רכש AYIT',
-  projectSimpleDescription: '',
   whyNow: '',
-  whyNowReason: '',
   workedSoFar: '',
-  workedSoFarDetails: '',
   notWorkedSoFar: '',
-  notWorkedSoFarDetails: '',
   desiredOutcome: '',
-  desiredOutcomeDetails: '',
   inScope: '',
-  inScopeDetails: '',
   outOfScope: '',
-  outOfScopeDetails: '',
   successMeasures: '',
-  successSignals: '',
 };
 
 export const fallbackByArtifactType: Record<string, ParsedArtifact> = {

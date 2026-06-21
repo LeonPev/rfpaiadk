@@ -44,6 +44,7 @@ export const stageDisplay: Record<string, { title: string; description: string }
 };
 
 export const artifactTypeDisplay: Record<string, string> = {
+  'Human Source Input': 'קלט המשתמש',
   'Problem Definition Canvas': 'קנבס הגדרת בעיה',
   'Procurement Research Charter': 'צ׳רטר מחקר רכש',
   'Intelligence Collection Plan': 'תוכנית איסוף מודיעין',
@@ -62,6 +63,7 @@ const artifactTypeByDisplay = Object.fromEntries(
 ) as Record<string, string>;
 
 export const agentDisplay: Record<string, string> = {
+  human_input: 'משתמש',
   discovery_agent: 'סוכן גילוי',
   brief_builder_agent: 'סוכן בניית בריף',
   research_planner_agent: 'סוכן תכנון מחקר',

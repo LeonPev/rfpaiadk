@@ -35,7 +35,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { fetchAgentInstructions, runArtifactEdit, runStage } from './adkClient';
+import { createHumanInputArtifact, fetchAgentInstructions, runArtifactEdit, runStage } from './adkClient';
 import {
   deleteDocument,
   activateDocumentSearchProject,
@@ -100,82 +100,42 @@ const projectInputFields: Array<{ key: keyof Project; label: string; placeholder
   {
     key: 'name',
     label: 'מה הפרויקט',
-    placeholder: '',
-  },
-  {
-    key: 'projectSimpleDescription',
-    label: 'תיאור פשוט של הפרויקט במשפט אחד.',
-    placeholder: '',
+    placeholder: 'תיאור פשוט של הפרויקט במשפט אחד.',
   },
   {
     key: 'whyNow',
     label: 'למה עכשיו',
-    placeholder: '',
-  },
-  {
-    key: 'whyNowReason',
-    label: 'מה הסיבה לצאת לפרויקט עכשיו: צורך, שינוי, הזדמנות או דחיפות.',
-    placeholder: '',
+    placeholder: 'מה הסיבה לצאת לפרויקט עכשיו: צורך, שינוי, הזדמנות או דחיפות.',
   },
   {
     key: 'workedSoFar',
     label: 'מה עבד טוב עד היום',
-    placeholder: '',
-  },
-  {
-    key: 'workedSoFarDetails',
-    label: 'מה בתהליך הקודם / במצב הקיים כן עבד ושווה לשמר.',
-    placeholder: '',
+    placeholder: 'מה בתהליך הקודם / במצב הקיים כן עבד ושווה לשמר.',
   },
   {
     key: 'notWorkedSoFar',
     label: 'מה לא עבד טוב עד היום',
-    placeholder: '',
-  },
-  {
-    key: 'notWorkedSoFarDetails',
-    label: 'מה בתהליך הקודם / במצב הקיים יצר קושי, חיכוך, בזבוז או בלבול.',
-    placeholder: '',
+    placeholder: 'מה בתהליך הקודם / במצב הקיים יצר קושי, חיכוך, בזבוז או בלבול.',
   },
   {
     key: 'desiredOutcome',
     label: 'לאן רוצים להגיע',
-    placeholder: '',
-  },
-  {
-    key: 'desiredOutcomeDetails',
-    label: 'מה התוצאה הרצויה או השינוי המרכזי שנרצה לראות.',
-    placeholder: '',
+    placeholder: 'מה התוצאה הרצויה או השינוי המרכזי שנרצה לראות.',
   },
   {
     key: 'inScope',
     label: 'מה בפנים',
-    placeholder: '',
-  },
-  {
-    key: 'inScopeDetails',
-    label: 'הדברים המרכזיים שהפרויקט כן יעסוק בהם.',
-    placeholder: '',
+    placeholder: 'הדברים המרכזיים שהפרויקט כן יעסוק בהם.',
   },
   {
     key: 'outOfScope',
     label: 'מה בחוץ',
-    placeholder: '',
-  },
-  {
-    key: 'outOfScopeDetails',
-    label: 'דברים חשובים שלא חלק מהפרויקט כרגע.',
-    placeholder: '',
+    placeholder: 'דברים חשובים שלא חלק מהפרויקט כרגע.',
   },
   {
     key: 'successMeasures',
     label: 'איך מודדים הצלחה',
-    placeholder: '',
-  },
-  {
-    key: 'successSignals',
-    label: 'סימנים ברורים לכך שהפרויקט השיג את מטרתו.',
-    placeholder: '',
+    placeholder: 'סימנים ברורים לכך שהפרויקט השיג את מטרתו.',
   },
 ];
 
@@ -1937,7 +1897,9 @@ export function App() {
         stagePromptOverrides,
         runnableAgentOptions,
       );
-      const artifacts = results.flatMap((result) => result.artifacts);
+      const generatedArtifacts = results.flatMap((result) => result.artifacts);
+      const sourceArtifacts = stage.dependsOnArtifacts.length ? [] : [createHumanInputArtifact(stage, pendingState.project)];
+      const artifacts = [...sourceArtifacts, ...generatedArtifacts];
       const createdAt = new Date().toISOString();
       const runs = results.map((result, index) => ({
         id: `${stage.id}-${Date.now()}-${index}`,
@@ -1957,7 +1919,7 @@ export function App() {
           ...artifacts,
         ],
         runs: [...latestState.runs, ...runs],
-        selectedArtifactId: artifacts.at(-1)?.id ?? latestState.selectedArtifactId,
+        selectedArtifactId: generatedArtifacts.at(-1)?.id ?? artifacts.at(-1)?.id ?? latestState.selectedArtifactId,
         errors: { ...latestState.errors, [stage.id]: '' },
       };
       commitWorkspace(nextState);

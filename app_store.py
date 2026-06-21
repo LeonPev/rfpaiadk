@@ -63,21 +63,13 @@ def _list_json(directory: Path) -> list[dict[str, Any]]:
 
 DEFAULT_PROJECT = {
     "name": "החלטת רכש AYIT",
-    "projectSimpleDescription": "",
     "whyNow": "",
-    "whyNowReason": "",
     "workedSoFar": "",
-    "workedSoFarDetails": "",
     "notWorkedSoFar": "",
-    "notWorkedSoFarDetails": "",
     "desiredOutcome": "",
-    "desiredOutcomeDetails": "",
     "inScope": "",
-    "inScopeDetails": "",
     "outOfScope": "",
-    "outOfScopeDetails": "",
     "successMeasures": "",
-    "successSignals": "",
 }
 
 

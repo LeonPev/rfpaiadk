@@ -48,21 +48,21 @@ export type ArtifactEditProposal = {
 
 export type Project = {
   name: string;
-  projectSimpleDescription: string;
   whyNow: string;
-  whyNowReason: string;
   workedSoFar: string;
-  workedSoFarDetails: string;
   notWorkedSoFar: string;
-  notWorkedSoFarDetails: string;
   desiredOutcome: string;
-  desiredOutcomeDetails: string;
   inScope: string;
-  inScopeDetails: string;
   outOfScope: string;
-  outOfScopeDetails: string;
   successMeasures: string;
-  successSignals: string;
+  projectSimpleDescription?: string;
+  whyNowReason?: string;
+  workedSoFarDetails?: string;
+  notWorkedSoFarDetails?: string;
+  desiredOutcomeDetails?: string;
+  inScopeDetails?: string;
+  outOfScopeDetails?: string;
+  successSignals?: string;
 };
 
 export type AgentRun = {
