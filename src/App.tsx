@@ -45,7 +45,7 @@ import {
   uploadDocument,
   type UploadedDocument,
 } from './documentClient';
-import { artifactFileName, artifactToMarkdown, download } from './format';
+import { artifactFileName, artifactToMarkdown, download, downloadZip } from './format';
 import { agentLabel, artifactTitleLabel, artifactTypeDisplay, artifactTypeLabel, stageDescription, stageTitle, statusLabel } from './i18n';
 import {
   archiveCustomAgent,
@@ -227,6 +227,14 @@ function jsonFileName(name: string, fallback: string) {
 
 function downloadJson(name: string, data: unknown) {
   download(jsonFileName(name, 'export'), JSON.stringify(data, null, 2), 'application/json');
+}
+
+function zipFileName(name: string) {
+  return jsonFileName(name, 'ayit-artifacts').replace(/\.json$/, '-artifacts.zip');
+}
+
+function indexedArtifactFileName(artifact: Artifact, index: number) {
+  return `${String(index + 1).padStart(2, '0')}-${artifactFileName(artifact, 'md')}`;
 }
 
 function readJsonFile(file: File, onRead: (value: unknown) => void, onError: (message: string) => void) {
@@ -629,11 +637,13 @@ function ArtifactList({
   artifacts,
   selectedId,
   onSelect,
+  onExportAll,
   embedded = false,
 }: {
   artifacts: Artifact[];
   selectedId?: string;
   onSelect: (artifactId: string) => void;
+  onExportAll?: () => void;
   embedded?: boolean;
 }) {
   return (
@@ -643,6 +653,11 @@ function ArtifactList({
           <p className="eyebrow">תוצרים</p>
           <h2>{artifacts.length}</h2>
         </div>
+        {onExportAll ? (
+          <IconButton label="ייצוא כל התוצרים כ-ZIP" onClick={onExportAll} disabled={!artifacts.length}>
+            <Archive size={17} />
+          </IconButton>
+        ) : null}
       </div>
       {artifacts.map((artifact) => (
         <button key={artifact.id} className={selectedId === artifact.id ? 'artifact-item selected' : 'artifact-item'} type="button" onClick={() => onSelect(artifact.id)}>
@@ -2207,6 +2222,18 @@ export function App() {
     }
   }
 
+  function downloadAllArtifactMarkdown() {
+    if (!state.artifacts.length) return;
+    downloadZip(
+      zipFileName(state.project.name),
+      state.artifacts.map((artifact, index) => ({
+        name: indexedArtifactFileName(artifact, index),
+        content: artifact.content || artifactToMarkdown(artifact),
+        modifiedAt: artifact.createdAt,
+      })),
+    );
+  }
+
   async function retryUploadedDocument(document: UploadedDocument) {
     if (!activeProject) return;
     setDocumentsLoading(true);
@@ -2582,6 +2609,7 @@ export function App() {
                 artifacts={state.artifacts}
                 selectedId={selectedArtifact?.id}
                 onSelect={(artifactId) => setState((current) => ({ ...current, selectedArtifactId: artifactId }))}
+                onExportAll={downloadAllArtifactMarkdown}
                 embedded
               />
             ) : (
@@ -2645,6 +2673,7 @@ export function App() {
                 artifacts={state.artifacts}
                 selectedId={selectedArtifact?.id}
                 onSelect={(artifactId) => setState((current) => ({ ...current, selectedArtifactId: artifactId }))}
+                onExportAll={downloadAllArtifactMarkdown}
               />
             )}
             <ArtifactPanel
