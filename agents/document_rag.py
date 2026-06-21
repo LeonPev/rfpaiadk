@@ -26,6 +26,7 @@ COLLECTION_NAME = "ayit_uploaded_documents"
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".doc"}
 MAX_CHARS = 4200
 OVERLAP_CHARS = 450
+ACTIVE_PROJECT_ID = ""
 
 
 configure_google_env(ROOT)
@@ -61,6 +62,9 @@ def _connect() -> sqlite3.Connection:
         )
         """
     )
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(documents)").fetchall()}
+    if "project_id" not in columns:
+        conn.execute("ALTER TABLE documents ADD COLUMN project_id TEXT NOT NULL DEFAULT ''")
     conn.commit()
     return conn
 
@@ -75,6 +79,7 @@ def _serialize(row: sqlite3.Row | None) -> dict[str, Any] | None:
         return None
     return {
         "id": row["id"],
+        "projectId": row["project_id"],
         "filename": row["filename"],
         "fileType": row["file_type"],
         "status": row["status"],
@@ -87,6 +92,7 @@ def _serialize(row: sqlite3.Row | None) -> dict[str, Any] | None:
 
 def _upsert_document(
     *,
+    project_id: str,
     doc_id: str,
     filename: str,
     file_type: str,
@@ -104,11 +110,12 @@ def _upsert_document(
         conn.execute(
             """
             INSERT INTO documents (
-                id, filename, file_type, content_hash, original_path, markdown_path,
+                id, project_id, filename, file_type, content_hash, original_path, markdown_path,
                 status, chunk_count, error, created_at, updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
+                project_id = excluded.project_id,
                 filename = excluded.filename,
                 file_type = excluded.file_type,
                 content_hash = excluded.content_hash,
@@ -121,6 +128,7 @@ def _upsert_document(
             """,
             (
                 doc_id,
+                project_id,
                 filename,
                 file_type,
                 content_hash,
@@ -147,25 +155,40 @@ def _update_status(doc_id: str, status: str, chunk_count: int = 0, error: str = 
     return get_document(doc_id) or {}
 
 
-def get_document(doc_id: str) -> dict[str, Any] | None:
+def _project_filter(project_id: str | None) -> tuple[str, tuple[str, ...]]:
+    if project_id is None:
+        return "", ()
+    return " AND project_id = ?", (project_id,)
+
+
+def set_active_project(project_id: str) -> dict[str, str]:
+    global ACTIVE_PROJECT_ID
+    ACTIVE_PROJECT_ID = project_id.strip()
+    return {"projectId": ACTIVE_PROJECT_ID}
+
+
+def get_document(doc_id: str, project_id: str | None = None) -> dict[str, Any] | None:
+    clause, params = _project_filter(project_id)
     with _connect() as conn:
-        row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
+        row = conn.execute(f"SELECT * FROM documents WHERE id = ?{clause}", (doc_id, *params)).fetchone()
     return _serialize(row)
 
 
-def list_documents() -> list[dict[str, Any]]:
+def list_documents(project_id: str | None = None) -> list[dict[str, Any]]:
+    clause, params = _project_filter(project_id)
     with _connect() as conn:
-        rows = conn.execute("SELECT * FROM documents ORDER BY updated_at DESC, filename ASC").fetchall()
+        rows = conn.execute(f"SELECT * FROM documents WHERE 1 = 1{clause} ORDER BY updated_at DESC, filename ASC", params).fetchall()
     return [doc for row in rows if (doc := _serialize(row))]
 
 
-def _get_document_row(doc_id: str) -> sqlite3.Row | None:
+def _get_document_row(doc_id: str, project_id: str | None = None) -> sqlite3.Row | None:
+    clause, params = _project_filter(project_id)
     with _connect() as conn:
-        return conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
+        return conn.execute(f"SELECT * FROM documents WHERE id = ?{clause}", (doc_id, *params)).fetchone()
 
 
-def read_markdown(doc_id: str) -> str:
-    row = _get_document_row(doc_id)
+def read_markdown(doc_id: str, project_id: str | None = None) -> str:
+    row = _get_document_row(doc_id, project_id)
     if row is None:
         raise FileNotFoundError("Uploaded document not found.")
     markdown_path = Path(row["markdown_path"])
@@ -174,8 +197,8 @@ def read_markdown(doc_id: str) -> str:
     return markdown_path.read_text(encoding="utf-8")
 
 
-def delete_document(doc_id: str) -> bool:
-    row = _get_document_row(doc_id)
+def delete_document(doc_id: str, project_id: str | None = None) -> bool:
+    row = _get_document_row(doc_id, project_id)
     if row is None:
         return False
 
@@ -191,8 +214,8 @@ def delete_document(doc_id: str) -> bool:
     return True
 
 
-def retry_document(doc_id: str) -> dict[str, Any]:
-    row = _get_document_row(doc_id)
+def retry_document(doc_id: str, project_id: str | None = None) -> dict[str, Any]:
+    row = _get_document_row(doc_id, project_id)
     if row is None:
         raise FileNotFoundError("Uploaded document not found.")
 
@@ -201,6 +224,7 @@ def retry_document(doc_id: str) -> dict[str, Any]:
         return _update_status(doc_id, "failed", 0, "Original uploaded file is missing.")
 
     return _convert_and_index(
+        project_id=row["project_id"],
         doc_id=doc_id,
         safe_name=row["filename"],
         extension=f".{row['file_type']}",
@@ -338,6 +362,7 @@ def _delete_indexed_chunks(doc_id: str) -> None:
 
 def _convert_and_index(
     *,
+    project_id: str,
     doc_id: str,
     safe_name: str,
     extension: str,
@@ -360,6 +385,7 @@ def _convert_and_index(
         metadatas = [
             {
                 "doc_id": doc_id,
+                "project_id": project_id,
                 "filename": safe_name,
                 "file_type": extension.lstrip("."),
                 "chunk_id": index,
@@ -372,7 +398,15 @@ def _convert_and_index(
         return _update_status(doc_id, "failed", 0, str(exc))
 
 
-def ingest_document(filename: str, content: bytes) -> dict[str, Any]:
+def _document_id(project_id: str, content_hash: str) -> str:
+    prefix = re.sub(r"[^A-Za-z0-9_-]+", "-", project_id).strip("-") or "global"
+    return f"{prefix[:14]}-{content_hash[:24]}"
+
+
+def ingest_document(project_id: str, filename: str, content: bytes) -> dict[str, Any]:
+    project_id = project_id.strip()
+    if not project_id:
+        raise ValueError("Project id is required for document uploads.")
     safe_name = _safe_filename(filename)
     extension = Path(safe_name).suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
@@ -381,13 +415,14 @@ def ingest_document(filename: str, content: bytes) -> dict[str, Any]:
         raise ValueError("Uploaded document is empty.")
 
     content_hash = hashlib.sha256(content).hexdigest()
-    doc_id = content_hash[:24]
+    doc_id = _document_id(project_id, content_hash)
     original_path = UPLOAD_DIR / f"{doc_id}-{safe_name}"
     markdown_path = MARKDOWN_DIR / f"{doc_id}.md"
 
     _ensure_dirs()
     original_path.write_bytes(content)
     _upsert_document(
+        project_id=project_id,
         doc_id=doc_id,
         filename=safe_name,
         file_type=extension.lstrip("."),
@@ -400,6 +435,7 @@ def ingest_document(filename: str, content: bytes) -> dict[str, Any]:
     )
 
     return _convert_and_index(
+        project_id=project_id,
         doc_id=doc_id,
         safe_name=safe_name,
         extension=extension,
@@ -408,23 +444,69 @@ def ingest_document(filename: str, content: bytes) -> dict[str, Any]:
     )
 
 
-def search_uploaded_docs(query: str, top_k: int = 6) -> dict[str, Any]:
+def _retag_indexed_chunks(doc_id: str, project_id: str) -> None:
+    try:
+        collection = _collection()
+        existing = collection.get(where={"doc_id": doc_id}, include=["metadatas"])
+        ids = existing.get("ids") or []
+        metadatas = existing.get("metadatas") or []
+        if ids and metadatas:
+            collection.update(
+                ids=ids,
+                metadatas=[{**metadata, "project_id": project_id} for metadata in metadatas],
+            )
+    except Exception:
+        return
+
+
+def assign_unscoped_documents(project_id: str) -> list[dict[str, Any]]:
+    project_id = project_id.strip()
+    if not project_id:
+        return []
+    with _connect() as conn:
+        rows = conn.execute("SELECT * FROM documents WHERE project_id = ''").fetchall()
+        for row in rows:
+            conn.execute(
+                "UPDATE documents SET project_id = ?, updated_at = ? WHERE id = ?",
+                (project_id, _now(), row["id"]),
+            )
+            _retag_indexed_chunks(row["id"], project_id)
+        conn.commit()
+    return list_documents(project_id)
+
+
+def delete_project_documents(project_id: str) -> int:
+    documents = list_documents(project_id)
+    deleted = 0
+    for document in documents:
+        if delete_document(document["id"], project_id):
+            deleted += 1
+    return deleted
+
+
+def search_uploaded_docs(query: str, top_k: int = 6, project_id: str = "") -> dict[str, Any]:
     """Search locally uploaded Human User documents and return cited snippets."""
     query = query.strip()
+    scoped_project_id = (project_id or ACTIVE_PROJECT_ID).strip()
     if not query:
         return {"status": "error", "query": query, "results": [], "error": "Search query is empty."}
 
-    indexed_docs = [document for document in list_documents() if document["status"] == "indexed"]
+    indexed_docs = [document for document in list_documents(scoped_project_id or None) if document["status"] == "indexed"]
     if not indexed_docs:
         return {"status": "empty", "query": query, "results": [], "error": ""}
 
     try:
         limit = max(1, min(int(top_k), 12))
         query_vector = _embed_texts([query])[0]
+        query_kwargs: dict[str, Any] = {
+            "query_embeddings": [query_vector],
+            "n_results": limit,
+            "include": ["documents", "metadatas", "distances"],
+        }
+        if scoped_project_id:
+            query_kwargs["where"] = {"project_id": scoped_project_id}
         response = _collection().query(
-            query_embeddings=[query_vector],
-            n_results=limit,
-            include=["documents", "metadatas", "distances"],
+            **query_kwargs,
         )
         ids = response.get("ids", [[]])[0]
         documents = response.get("documents", [[]])[0]

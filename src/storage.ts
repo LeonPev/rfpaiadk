@@ -3,6 +3,10 @@ import { initialState } from './workflow';
 
 const storageKey = 'ayit-adk-workflow-state-v1';
 
+export function loadLegacyStateRaw() {
+  return localStorage.getItem(storageKey);
+}
+
 export function loadState(): AppState {
   try {
     const raw = localStorage.getItem(storageKey);

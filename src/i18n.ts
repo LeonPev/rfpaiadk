@@ -25,6 +25,14 @@ export const stageDisplay: Record<string, { title: string; description: string }
     title: 'מחקר ספקים',
     description: 'מטריצת הפתרונות ממקדת את הערכת הספקים.',
   },
+  'evidence-review': {
+    title: 'סקירת ראיות',
+    description: 'איכות הראיות נבדקת לפני ביקורת אדומה.',
+  },
+  'red-team-review': {
+    title: 'ביקורת אדומה',
+    description: 'הנחות, סיכונים וראיות חלשות מאותגרים.',
+  },
   'quality-review': {
     title: 'בקרת איכות',
     description: 'הראיות נבדקות, ולאחר מכן הנחות וסיכונים מאותגרים.',

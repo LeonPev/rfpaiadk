@@ -83,9 +83,66 @@ export type Stage = {
   id: string;
   step: string;
   title: string;
+  agentRef?: string;
   agentApps: string[];
   artifactTypes: string[];
   dependsOnArtifacts: string[];
   description: string;
   usesSearch?: boolean;
+  usesDocumentSearch?: boolean;
+  instructionOverride?: string;
+};
+
+export type WorkflowStage = Stage;
+
+export type WorkflowTemplate = {
+  id: string;
+  name: string;
+  description: string;
+  stages: WorkflowStage[];
+  archivedAt: string;
+  createdAt: string;
+  updatedAt: string;
+  isDefault: boolean;
+};
+
+export type ProjectRecord = {
+  id: string;
+  name: string;
+  description: string;
+  templateId: string;
+  workflowSnapshot: WorkflowTemplate;
+  workspace: AppState;
+  archivedAt: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AgentConfig = {
+  id: string;
+  kind: 'builtin' | 'custom';
+  name: string;
+  description: string;
+  instruction: string;
+  usesSearch: boolean;
+  usesDocumentSearch: boolean;
+  artifactTypes: string[];
+  archivedAt: string;
+  createdAt: string;
+  updatedAt: string;
+  isOverridden?: boolean;
+  hiddenFromWorkflow?: boolean;
+};
+
+export type AppSettings = {
+  defaultTemplateId: string;
+  lastOpenedProjectId: string;
+};
+
+export type BootstrapData = {
+  settings: AppSettings;
+  projects: ProjectRecord[];
+  workflowTemplates: WorkflowTemplate[];
+  customAgents: AgentConfig[];
+  builtinAgents: AgentConfig[];
 };

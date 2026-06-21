@@ -19,7 +19,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY agents ./agents
-COPY server.py ./
+COPY server.py app_store.py ./
 COPY --from=frontend /app/dist ./dist
 
 EXPOSE 8080

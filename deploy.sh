@@ -8,9 +8,11 @@ if [ -f .env ]; then
   . ./.env
   set +a
 fi
-
 gcloud run deploy ayit-rfpai \
   --source . \
+  --region us-central1 \
+  --project omer-madgim-topk \
+  --port 8080 \
   --memory 1G \
   --cpu 1 \
   --max 10 \

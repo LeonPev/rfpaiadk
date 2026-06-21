@@ -1,6 +1,6 @@
 import { artifactToMarkdown, parsedFromUnknown } from './format';
 import { artifactTypeLabel, normalizeArtifactType } from './i18n';
-import type { Artifact, ArtifactChatMessage, ParsedArtifact, Project, ProposedArtifact, Stage } from './types';
+import type { AgentConfig, Artifact, ArtifactChatMessage, ParsedArtifact, Project, ProposedArtifact, Stage } from './types';
 import { fallbackByArtifactType, userId } from './workflow';
 
 type RunResult = {
@@ -8,6 +8,7 @@ type RunResult = {
   events: unknown[];
   prompt: string;
 };
+type AgentRunner = (prompt: string) => Promise<unknown[]>;
 
 export type AgentInstructionMap = Record<string, string>;
 
@@ -346,6 +347,21 @@ async function runAgent(appName: string, sessionId: string, prompt: string) {
   return (await response.json()) as unknown[];
 }
 
+async function runSavedCustomAgent(agentId: string, projectId: string, prompt: string) {
+  const response = await fetch(`/api/custom-agents/${agentId}/run`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ projectId, prompt }),
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`הרצת סוכן מותאם נכשלה: ${response.status} ${text}`);
+  }
+  const data = (await response.json()) as { events?: unknown[] };
+  return data.events ?? [];
+}
+
 function artifactPayload(artifacts: ParsedArtifact[]) {
   return artifacts.length === 1 ? artifacts[0] : { artifacts };
 }
@@ -399,11 +415,11 @@ Raw response:
 ${rawText}`;
 }
 
-async function repairArtifactsIfNeeded(agentApp: string, sessionId: string, stage: Stage, rawText: string) {
+async function repairArtifactsIfNeeded(runPrompt: AgentRunner, stage: Stage, rawText: string) {
   if (!rawText.trim()) return { artifacts: [] as ParsedArtifact[], events: [] as unknown[], prompt: '', rawText: '' };
 
   const prompt = buildArtifactRepairPrompt(stage, rawText);
-  const events = await runAgent(agentApp, sessionId, prompt);
+  const events = await runPrompt(prompt);
   const repairedRawText = extractText(events);
   const artifacts = parseArtifacts(repairedRawText, stage.artifactTypes.at(-1) ?? 'Artifact');
   return {
@@ -414,13 +430,13 @@ async function repairArtifactsIfNeeded(agentApp: string, sessionId: string, stag
   };
 }
 
-async function translateArtifactsIfNeeded(agentApp: string, sessionId: string, stage: Stage, artifacts: ParsedArtifact[]) {
+async function translateArtifactsIfNeeded(runPrompt: AgentRunner, stage: Stage, artifacts: ParsedArtifact[]) {
   if (!artifacts.some(artifactNeedsTranslation)) {
     return { artifacts, events: [] as unknown[], prompt: '', rawText: '' };
   }
 
   const prompt = buildArtifactTranslationPrompt(stage, artifacts);
-  const events = await runAgent(agentApp, sessionId, prompt);
+  const events = await runPrompt(prompt);
   const translatedRawText = extractText(events);
   const translated = parseArtifacts(translatedRawText, stage.artifactTypes.at(-1) ?? 'Artifact');
   const accepted = translated.length === artifacts.length;
@@ -492,34 +508,57 @@ async function translateArtifactEditIfNeeded(
 }
 
 export async function runStage(
+  projectId: string,
   stage: Stage,
   project: Project,
   contextArtifacts: Artifact[],
   selectedSolutions: string[],
   agentPromptOverrides: Record<string, string> = {},
+  agentConfigs: AgentConfig[] = [],
 ): Promise<RunResult[]> {
   const results: RunResult[] = [];
   let rollingArtifacts = [...contextArtifacts];
 
   for (const agentApp of stage.agentApps) {
+    const agentConfig = agentConfigs.find((agent) => agent.id === agentApp && !agent.archivedAt);
+    const customAgent = agentConfig?.kind === 'custom' ? agentConfig : undefined;
+    const builtinAgentOverride =
+      agentConfig?.kind === 'builtin' && agentConfig.isOverridden
+        ? [
+            `Saved built-in agent configuration override for ${agentConfig.name}:`,
+            agentConfig.description ? `Description: ${agentConfig.description}` : '',
+            agentConfig.instruction ? `Instruction:\n${agentConfig.instruction}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n\n')
+        : '';
     const sessionId = `${stage.id}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     const basePrompt = buildPrompt(stage, agentApp, project, rollingArtifacts, selectedSolutions);
-    const prompt = buildPromptWithOverride(basePrompt, agentPromptOverrides[agentApp]);
+    const override = [builtinAgentOverride, stage.instructionOverride, agentPromptOverrides[agentApp]].filter((value) => value?.trim()).join('\n\n');
+    const prompt = buildPromptWithOverride(basePrompt, override);
 
-    await createSession(agentApp, sessionId, {
-      stageId: stage.id,
-      projectName: project.name,
-      selectedSolutions,
-    });
-
-    const events = await runAgent(agentApp, sessionId, prompt);
+    let events: unknown[];
+    let runPrompt: AgentRunner;
+    if (customAgent) {
+      runPrompt = (nextPrompt) => runSavedCustomAgent(customAgent.id, projectId, nextPrompt);
+      events = await runPrompt(prompt);
+    } else {
+      await createSession(agentApp, sessionId, {
+        stageId: stage.id,
+        projectId,
+        projectName: project.name,
+        selectedSolutions,
+      });
+      runPrompt = (nextPrompt) => runAgent(agentApp, sessionId, nextPrompt);
+      events = await runPrompt(prompt);
+    }
     let resultEvents = [...events];
     let resultPrompt = prompt;
     let rawText = extractText(events);
     let parsed = normalizeParsedArtifactsForStage(stage, parseArtifacts(rawText, stage.artifactTypes.at(-1) ?? 'Artifact'));
 
     if (!parsed.length) {
-      const repaired = await repairArtifactsIfNeeded(agentApp, sessionId, stage, rawText);
+      const repaired = await repairArtifactsIfNeeded(runPrompt, stage, rawText);
       if (repaired.artifacts.length) {
         parsed = normalizeParsedArtifactsForStage(stage, repaired.artifacts);
         rawText = repaired.rawText;
@@ -529,7 +568,7 @@ export async function runStage(
     }
 
     if (parsed.length) {
-      const translated = await translateArtifactsIfNeeded(agentApp, sessionId, stage, parsed);
+      const translated = await translateArtifactsIfNeeded(runPrompt, stage, parsed);
       parsed = translated.artifacts;
       if (translated.rawText) rawText = translated.rawText;
       if (translated.events.length) resultEvents = [...resultEvents, ...translated.events];

@@ -10,6 +10,9 @@ from google.adk.agents import Agent
 from ayit_common import AYIT_MODEL
 
 
+# Hidden from workflow view - available for chat use only
+hidden_from_workflow = True
+
 root_agent = Agent(
     model=AYIT_MODEL,
     name="artifact_editor_agent",
