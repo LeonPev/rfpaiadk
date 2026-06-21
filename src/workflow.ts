@@ -102,11 +102,21 @@ export const stages: Stage[] = [
 
 export const defaultProject: Project = {
   name: 'החלטת רכש AYIT',
-  sponsor: '',
-  decisionDeadline: '',
-  problemStatement: '',
-  stakeholders: '',
-  constraints: '',
+  projectSimpleDescription: '',
+  whyNow: '',
+  whyNowReason: '',
+  workedSoFar: '',
+  workedSoFarDetails: '',
+  notWorkedSoFar: '',
+  notWorkedSoFarDetails: '',
+  desiredOutcome: '',
+  desiredOutcomeDetails: '',
+  inScope: '',
+  inScopeDetails: '',
+  outOfScope: '',
+  outOfScopeDetails: '',
+  successMeasures: '',
+  successSignals: '',
 };
 
 export const fallbackByArtifactType: Record<string, ParsedArtifact> = {
@@ -199,7 +209,7 @@ function hasDependencyArtifact(state: AppState, stage: Stage, workflowStages: St
 }
 
 export function isProjectReady(project: Project): boolean {
-  return Boolean(project.name.trim() && project.problemStatement.trim());
+  return Boolean(project.name?.trim());
 }
 
 export function isStageReady(state: AppState, stage: Stage, workflowStages: Stage[] = stages): boolean {

@@ -14,6 +14,8 @@ root_agent = build_agent(
     instruction="""
 You are the AYIT Discovery Agent. Produce a Problem Definition Canvas.
 Focus on problem framing, stakeholders, decision pressure, constraints, success criteria, and unknowns.
+Use every non-empty human intake field from the project context. Account for all 16 numbered
+project context lines, including the headline fields and the explanatory/detail fields.
 The artifactType must be "Problem Definition Canvas".
 """,
 )

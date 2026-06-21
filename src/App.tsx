@@ -95,6 +95,89 @@ function updateProject(project: Project, key: keyof Project, value: string): Pro
   return { ...project, [key]: value };
 }
 
+const projectInputFields: Array<{ key: keyof Project; label: string; placeholder: string }> = [
+  {
+    key: 'name',
+    label: 'מה הפרויקט',
+    placeholder: '',
+  },
+  {
+    key: 'projectSimpleDescription',
+    label: 'תיאור פשוט של הפרויקט במשפט אחד.',
+    placeholder: '',
+  },
+  {
+    key: 'whyNow',
+    label: 'למה עכשיו',
+    placeholder: '',
+  },
+  {
+    key: 'whyNowReason',
+    label: 'מה הסיבה לצאת לפרויקט עכשיו: צורך, שינוי, הזדמנות או דחיפות.',
+    placeholder: '',
+  },
+  {
+    key: 'workedSoFar',
+    label: 'מה עבד טוב עד היום',
+    placeholder: '',
+  },
+  {
+    key: 'workedSoFarDetails',
+    label: 'מה בתהליך הקודם / במצב הקיים כן עבד ושווה לשמר.',
+    placeholder: '',
+  },
+  {
+    key: 'notWorkedSoFar',
+    label: 'מה לא עבד טוב עד היום',
+    placeholder: '',
+  },
+  {
+    key: 'notWorkedSoFarDetails',
+    label: 'מה בתהליך הקודם / במצב הקיים יצר קושי, חיכוך, בזבוז או בלבול.',
+    placeholder: '',
+  },
+  {
+    key: 'desiredOutcome',
+    label: 'לאן רוצים להגיע',
+    placeholder: '',
+  },
+  {
+    key: 'desiredOutcomeDetails',
+    label: 'מה התוצאה הרצויה או השינוי המרכזי שנרצה לראות.',
+    placeholder: '',
+  },
+  {
+    key: 'inScope',
+    label: 'מה בפנים',
+    placeholder: '',
+  },
+  {
+    key: 'inScopeDetails',
+    label: 'הדברים המרכזיים שהפרויקט כן יעסוק בהם.',
+    placeholder: '',
+  },
+  {
+    key: 'outOfScope',
+    label: 'מה בחוץ',
+    placeholder: '',
+  },
+  {
+    key: 'outOfScopeDetails',
+    label: 'דברים חשובים שלא חלק מהפרויקט כרגע.',
+    placeholder: '',
+  },
+  {
+    key: 'successMeasures',
+    label: 'איך מודדים הצלחה',
+    placeholder: '',
+  },
+  {
+    key: 'successSignals',
+    label: 'סימנים ברורים לכך שהפרויקט השיג את מטרתו.',
+    placeholder: '',
+  },
+];
+
 function promptOverrideKey(stageId: string, agentApp: string) {
   return `${stageId}::${agentApp}`;
 }
@@ -382,49 +465,18 @@ function ProjectPanel({
           <RotateCcw size={18} />
         </IconButton>
       </div>
-      <div className="project-grid">
-        <label>
-          פרויקט
-          <input value={project.name} onChange={(event) => onChange(updateProject(project, 'name', event.target.value))} />
-        </label>
-        <label>
-          נותן חסות
-          <input value={project.sponsor} onChange={(event) => onChange(updateProject(project, 'sponsor', event.target.value))} />
-        </label>
-        <label>
-          מועד החלטה
-          <input
-            type="date"
-            value={project.decisionDeadline}
-            onChange={(event) => onChange(updateProject(project, 'decisionDeadline', event.target.value))}
-          />
-        </label>
-      </div>
-      <label>
-        הגדרת הבעיה
-        <textarea
-          rows={3}
-          value={project.problemStatement}
-          onChange={(event) => onChange(updateProject(project, 'problemStatement', event.target.value))}
-        />
-      </label>
-      <div className="project-grid two">
-        <label>
-          בעלי עניין
-          <textarea
-            rows={3}
-            value={project.stakeholders}
-            onChange={(event) => onChange(updateProject(project, 'stakeholders', event.target.value))}
-          />
-        </label>
-        <label>
-          אילוצים
-          <textarea
-            rows={3}
-            value={project.constraints}
-            onChange={(event) => onChange(updateProject(project, 'constraints', event.target.value))}
-          />
-        </label>
+      <div className="project-field-grid">
+        {projectInputFields.map((field) => (
+          <label key={field.key}>
+            {field.label}
+            <textarea
+              rows={2}
+              value={project[field.key] ?? ''}
+              placeholder={field.placeholder}
+              onChange={(event) => onChange(updateProject(project, field.key, event.target.value))}
+            />
+          </label>
+        ))}
       </div>
       <DocumentUploadPanel
         documents={documents}

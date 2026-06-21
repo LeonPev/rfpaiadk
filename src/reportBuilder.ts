@@ -300,8 +300,8 @@ function sourceHtml(artifacts: Artifact[]) {
 
 function projectMeta(project: Project, generatedAt: string) {
   const items = [
-    ['נותן חסות', project.sponsor || 'לא הוגדר'],
-    ['מועד החלטה', project.decisionDeadline || 'לא הוגדר'],
+    ['למה עכשיו', project.whyNowReason || project.whyNow || 'לא הוגדר'],
+    ['מדדי הצלחה', project.successSignals || project.successMeasures || 'לא הוגדר'],
     ['נוצר', generatedAt],
   ];
 
@@ -368,9 +368,15 @@ export function buildPresentationHtml(project: Project, artifact: Artifact, arti
       'מה צריך להיות ברור לפני שמתקדמים',
       `<div class="decision-grid">
         <article class="callout strong"><span>המלצה</span><p dir="auto">${escapeHtml(recommendation)}</p></article>
-        <article class="callout"><span>בעיה עסקית</span><p dir="auto">${escapeHtml(project.problemStatement || summary)}</p></article>
-        <article class="callout"><span>אילוצים</span><p dir="auto">${escapeHtml(project.constraints || 'לא הוגדרו אילוצים מפורשים.')}</p></article>
-        <article class="callout"><span>בעלי עניין</span><p dir="auto">${escapeHtml(project.stakeholders || 'לא הוגדרו בעלי עניין.')}</p></article>
+        <article class="callout"><span>מה הפרויקט</span><p dir="auto">${escapeHtml(project.projectSimpleDescription || project.name || summary)}</p></article>
+        <article class="callout"><span>לאן רוצים להגיע</span><p dir="auto">${escapeHtml(project.desiredOutcomeDetails || project.desiredOutcome || 'לא הוגדרה תוצאה רצויה.')}</p></article>
+        <article class="callout"><span>מה בפנים / מה בחוץ</span><p dir="auto">${escapeHtml(
+          [
+            project.inScopeDetails || project.inScope ? `בפנים: ${project.inScopeDetails || project.inScope}` : '',
+            project.outOfScopeDetails || project.outOfScope ? `בחוץ: ${project.outOfScopeDetails || project.outOfScope}` : '',
+          ].filter(Boolean).join(' | ') ||
+            'לא הוגדרו גבולות היקף.',
+        )}</p></article>
       </div>`,
     ),
     slide(
