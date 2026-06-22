@@ -1489,7 +1489,7 @@ function AgentManagerModal({
   onImport: (file: File) => void;
 }) {
   const [selectedId, setSelectedId] = useState('');
-  const visibleAgents = agents.filter((agent) => !agent.hiddenFromWorkflow);
+  const visibleAgents = useMemo(() => agents.filter((agent) => !agent.hiddenFromWorkflow), [agents]);
   const selected = visibleAgents.find((agent) => agent.id === selectedId) ?? visibleAgents[0];
   const [draft, setDraft] = useState<AgentConfig | undefined>(selected);
 
